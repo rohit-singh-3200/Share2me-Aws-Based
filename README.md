@@ -1,469 +1,57 @@
-# ☁️ Share2Me - Serverless File Sharing Platform
+# Share2Me · serverless file sharing
 
-A secure, scalable, and fully serverless file-sharing application built entirely on **Amazon Web Services (AWS)**. Share2Me enables authenticated users to upload, manage, and securely download files using **pre-signed Amazon S3 URLs**, while leveraging a modern serverless architecture powered by **AWS Lambda**, **API Gateway**, **Amazon Cognito**, **Amazon DynamoDB**, and **Amazon CloudFront**.
+My MCA project lets users keep files private, share them with another account or publish material to a knowledge marketplace. This repository contains the browser client and the workflow that publishes it. The AWS backend runs separately.
 
----
-
-## 📖 Overview
-
-Share2Me is a cloud-native file-sharing platform designed to demonstrate modern AWS serverless architecture and best practices.
-
-Instead of relying on traditional backend servers, the application uses AWS managed services to provide authentication, secure file uploads, metadata management, and content delivery with minimal operational overhead.
-
-This project showcases real-world cloud engineering concepts including:
-
-- Serverless Computing
-- Secure Authentication
-- Object Storage
-- REST APIs
-- Cloud Security
-- CDN Deployment
-- IAM Permissions
-- Event-driven Architecture
-
----
-
-# ✨ Features
-
-- 🔐 Secure User Authentication using Amazon Cognito
-- ☁️ Upload files directly to Amazon S3
-- 📂 View all uploaded files
-- 📥 Secure Downloads using Pre-Signed URLs
-- 📑 File Metadata Storage using DynamoDB
-- ⚡ Fully Serverless Backend
-- 🚀 Fast Global Delivery through CloudFront
-- 📱 Responsive User Interface
-- 🔒 IAM-based Least Privilege Security
-- 🌐 REST API Architecture
-
----
-
-# 📸 Screenshots
-
-##  Landing Page
-
-<img width="1903" height="1020" alt="image" src="https://github.com/user-attachments/assets/e263305f-ac8c-406b-966a-a7d7ee56a09f" />
-
-
----
-
-## 🔑 Login Page
-
-<img width="1911" height="938" alt="image" src="https://github.com/user-attachments/assets/d9fddddd-c2fd-4355-9bad-b737c796c86d" />
-
-
----
-
-## 🏠 Dashboard
-
-<img width="1868" height="939" alt="image" src="https://github.com/user-attachments/assets/4167e51f-e353-4776-a719-613c2681ddbb" />
-
-
----
-
-## 📤 Upload File
-
-<img width="1900" height="1074" alt="image" src="https://github.com/user-attachments/assets/7bd888a3-79fe-4947-9d1b-a2eb060f6ede" />
-
-
----
-
-## 📁 File Manager
-
-<img width="1911" height="941" alt="image" src="https://github.com/user-attachments/assets/5ad7810f-c3a9-462b-9ff5-8f81189ae3c1" />
-
-
----
-
-## 📥 Download Files
-
-<img width="1911" height="941" alt="image" src="https://github.com/user-attachments/assets/7c827d47-dbd0-4be9-a972-dc1900d50a16" />
-
-
----
-
-# 🛠 Tech Stack
-
-## Frontend
-
-- HTML5
-- CSS3
-- JavaScript
-
----
-
-## Backend
-
-- AWS Lambda (Python)
-- Boto3
-
----
-
-## AWS Services
-
-- Amazon S3
-- Amazon API Gateway
-- Amazon Cognito
-- Amazon DynamoDB
-- Amazon CloudFront
-- AWS IAM
-
----
-
-## Tools
-
-- Git
-- GitHub
-- VS Code
-
----
-
-# ☁️ AWS Architecture
-
-```text
-                                 User
-                                   │
-                                   ▼
-                           Amazon CloudFront
-                                   │
-                                   ▼
-                     Static Website Hosted on S3
-                                   │
-                                   ▼
-                           Amazon API Gateway
-                                   │
-          ┌────────────────────────┴────────────────────────┐
-          ▼                                                 ▼
- Upload URL Lambda                                List Files Lambda
-          │                                                 │
-          ▼                                                 ▼
-      Amazon S3                                     Amazon DynamoDB
-          ▲
-          │
- Download URL Lambda
-          │
-          ▼
-      Amazon S3
-
-Authentication Flow
-
-User
-  │
-  ▼
-Amazon Cognito
-  │
-JWT Access Token
-  │
-  ▼
-API Gateway Authorizer
+```mermaid
+flowchart TD
+    A[Browser] -->|Loads site| B[CloudFront]
+    B --> C[S3 website assets]
+    A -->|Sign in| D[Cognito]
+    A -->|Authenticated requests| E[API Gateway]
+    E --> F[Python Lambda functions]
+    F --> G[DynamoDB sharing records]
+    F -->|Issues presigned URLs| A
+    A -->|File transfer| H[Private S3 objects]
 ```
 
----
+## Follow an upload
 
-# 🔄 Application Workflow
+1. Start at [index.html](index.html) and sign in through Cognito.
+2. In [files.html](files.html), follow the upload request to `/upload-url`. The API returns a temporary destination for the file.
+3. The browser transfers the object to S3. The file list and download actions call the API again. A sharing request records recipient access separately from the object.
 
-```text
-User
+## Preview and deploy
 
-↓
+For a layout preview run `python -m http.server 8000 --bind 127.0.0.1` in the repository root. Open [the landing page](http://127.0.0.1:8000/). A static preview does not provision the backend.
 
-Login using Amazon Cognito
+For an independent deployment, use your own AWS account and review the following before enabling Actions.
 
-↓
+- Create separate storage for the frontend and private user objects. Configure CloudFront for the site, Cognito callback and logout URLs, and the API authorizer.
+- Implement the API routes used by the client, including file operations, sharing and marketplace operations. Configure Lambda permissions, DynamoDB and allowed origins. Replace the service URLs and client identifiers in both HTML files.
+- Set the repository secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_KEY_ID`, `AWS_REGION`, `S3_BUCKET` and `CLOUDFRONT_DISTRIBUTION_ID` for the [deployment workflow](.github/workflows/deploy.yml). Use a scoped deployment identity.
 
-JWT Token Issued
+**Check the target bucket first.** A push to `main` syncs the repository with `--delete` and invalidates the distribution. Use a dedicated frontend bucket. Review the intended changes with an S3 sync dry run before the first deployment. Keep user files and private configuration outside the published directory.
 
-↓
+## Verify with two test accounts
 
-Frontend calls API Gateway
+Upload a small file as account A. Confirm B cannot see it, share it with B, then check that B can download it. Inspect the failing request in the browser if the result differs. For an API rejection check the token and authorizer. For a failed S3 transfer check URL expiry, object permissions and the bucket’s CORS rules. For stale HTML check the deployed object and CloudFront invalidation.
 
-↓
+Remove test data afterwards. Review storage, requests, logs and data transfer when retiring the stack.
 
-Lambda validates request
-
-↓
-
-Generate Pre-Signed Upload URL
-
-↓
-
-Upload File to Amazon S3
-
-↓
-
-Save Metadata to DynamoDB
-
-↓
-
-Display Uploaded Files
-
-↓
-
-Generate Secure Download URL
-
-↓
-
-Download File
-```
-
----
-
-# 📂 Project Structure
-
-```text
-Share2Me-Aws-Based/
-
-│
-├── .github/
-│   └── workflows/
-│
-├── favicon/
-│
-├── index.html
-├── files.html
-├── style.css
-├── deploy.bat
-├── .gitignore
-└── README.md
-```
-
----
-
-# ☁️ AWS Services Used
-
-| AWS Service | Purpose |
-|-------------|---------|
-| Amazon S3 | Store uploaded files |
-| AWS Lambda | Execute backend logic |
-| Amazon API Gateway | REST API endpoints |
-| Amazon Cognito | User Authentication |
-| Amazon DynamoDB | Store file metadata |
-| Amazon CloudFront | Frontend hosting & CDN |
-| IAM | Security and permissions |
-
----
-
-# 🔐 Security
-
-Share2Me follows AWS security best practices.
-
-✔ Amazon Cognito Authentication
-
-✔ JWT Token Authorization
-
-✔ IAM Least Privilege Policies
-
-✔ Secure HTTPS APIs
-
-✔ Pre-Signed Upload URLs
-
-✔ Pre-Signed Download URLs
-
-✔ Serverless Backend (No public servers)
-
----
-
-# 🚀 API Workflow
-
-## Upload File
-
-```text
-Frontend
-
-↓
-
-API Gateway
-
-↓
-
-Lambda
-
-↓
-
-Generate Pre-Signed URL
-
-↓
-
-Amazon S3
-```
-
----
-
-## List Files
-
-```text
-Frontend
-
-↓
-
-API Gateway
-
-↓
-
-Lambda
-
-↓
-
-Amazon DynamoDB
-
-↓
-
-Return File List
-```
-
----
-
-## Download File
-
-```text
-Frontend
-
-↓
-
-API Gateway
-
-↓
-
-Lambda
-
-↓
-
-Generate Download URL
-
-↓
-
-Amazon S3
-```
-
----
-
-# 📦 Deployment
-
-## Clone Repository
-
-```bash
-git clone https://github.com/rohit-singh-3200/Share2Me-Aws-Based.git
-```
-
----
-
-## Configure AWS Resources
-
-Before running the project, configure:
-
-- Amazon Cognito User Pool
-- Cognito App Client
-- Amazon S3 Bucket
-- API Gateway
-- Lambda Functions
-- DynamoDB Table
-- CloudFront Distribution
-- IAM Roles and Policies
-
----
-
-## Update Configuration
-
-Replace the placeholder values inside the frontend:
-
-- Cognito User Pool ID
-- Cognito Client ID
-- AWS Region
-- API Gateway URL
-- CloudFront URL (if applicable)
-
----
-
-## Deploy
-
-Run
-
-```bash
-deploy.bat
-```
-
-or upload the frontend manually to your Amazon S3 bucket and invalidate the CloudFront cache.
-
----
-
-# 🎯 Learning Outcomes
-
-This project demonstrates practical knowledge of:
-
-- Serverless Architecture
-- AWS Lambda
-- Amazon S3
-- Amazon Cognito
-- Amazon DynamoDB
-- API Gateway
-- CloudFront CDN
-- IAM Policies
-- REST APIs
-- Authentication
-- Authorization
-- Secure File Storage
-- Object Storage
-- Boto3 SDK
-- Cloud Security Best Practices
-
----
-
-# 📈 Future Improvements
-
-- 📂 Folder Upload Support
-- 📄 File Preview
-- 🖼 Image Preview
-- 🎥 Video Streaming
-- 🗂 File Versioning
-- 👥 File Sharing with Other Users
-- 🔗 Temporary Share Links
-- 🗑 Recycle Bin
-- 📊 Storage Analytics Dashboard
-- 🔍 File Search
-- ⭐ Favorite Files
-- 📱 Progressive Web App (PWA)
-- 🌙 Dark Mode
-- 🐳 Docker Support
-- ☸ Kubernetes Deployment
-- 📧 Email Notifications using Amazon SES
-- 🔔 Push Notifications
-- 🦠 Virus Scanning using Amazon GuardDuty or Lambda
-- 📦 Multi-part Upload for Large Files
-
----
-
-# 🌟 Why This Project?
-
-Unlike traditional file-sharing applications, Share2Me leverages a **100% serverless architecture**, eliminating the need to manage backend servers while maintaining scalability, security, and cost efficiency.
-
-This project demonstrates real-world cloud engineering concepts commonly used in production AWS environments and highlights expertise in designing secure, scalable, event-driven applications.
-
----
-
-# 👨‍💻 Author
-
-## Rohit Kumar Singh
-
-**GitHub**
-
-https://github.com/rohit-singh-3200
-
-**LinkedIn**
-
-https://www.linkedin.com/in/rohitkpsingh
-
----
-
-## ⭐ Support
-
-If you found this project helpful, consider giving it a ⭐ on GitHub.
-
-It helps others discover the project and motivates further development.
-
----
-
-## 📜 License
+## Licence
 
 This project is licensed under the MIT License.
 
-Feel free to fork, modify, and learn from it.
+## Screenshots
+
+<img width="1903" height="1020" alt="Landing page" src="https://github.com/user-attachments/assets/e263305f-ac8c-406b-966a-a7d7ee56a09f" />
+
+<img width="1911" height="938" alt="Sign-in" src="https://github.com/user-attachments/assets/d9fddddd-c2fd-4355-9bad-b737c796c86d" />
+
+<img width="1868" height="939" alt="Dashboard" src="https://github.com/user-attachments/assets/4167e51f-e353-4776-a719-613c2681ddbb" />
+
+<img width="1900" height="1074" alt="Upload" src="https://github.com/user-attachments/assets/7bd888a3-79fe-4947-9d1b-a2eb060f6ede" />
+
+<img width="1911" height="941" alt="File manager" src="https://github.com/user-attachments/assets/5ad7810f-c3a9-462b-9ff5-8f81189ae3c1" />
+
+<img width="1911" height="941" alt="Download" src="https://github.com/user-attachments/assets/7c827d47-dbd0-4be9-a972-dc1900d50a16" />
